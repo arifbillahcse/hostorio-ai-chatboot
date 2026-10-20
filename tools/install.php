@@ -36,13 +36,15 @@ if (!$db->isConfigured()) {
  * EXISTS or an idempotent upsert, so re-running the installer is safe and is
  * how an existing install picks up a later phase's tables.
  */
-$schemaFiles = ['install.sql', 'phase3.sql', 'phase5.sql'];
+$schemaFiles = ['install.sql', 'phase3.sql', 'phase5.sql', 'phase6.sql'];
 
 $prefix = $db->prefix();
 
 echo "Installing schema into `" . Config::get('database.app.name') . "` with prefix `{$prefix}`…\n";
 
 $applied = 0;
+
+$statementSummary = static fn (string $sql): string => trim(preg_replace('/\s+/', ' ', $sql) ?? $sql);
 
 foreach ($schemaFiles as $name) {
     $schemaFile = HOAI_ROOT . '/database/schema/' . $name;
@@ -71,6 +73,22 @@ foreach ($schemaFiles as $name) {
             $db->execute($statement);
             $applied++;
         } catch (Throwable $e) {
+            // CREATE TABLE IF NOT EXISTS and the settings upsert are already
+            // idempotent by construction; a plain ALTER TABLE (phase6+,
+            // adding a column to a table that may predate it) is not, and
+            // MySQL's own IF NOT EXISTS clause for that needs a newer server
+            // version than shared hosting can be assumed to run. Re-running
+            // the installer against an already-migrated database is meant to
+            // be safe, so "this column/index already exists" is treated the
+            // same as success rather than aborting the whole run.
+            $alreadyApplied = str_contains($e->getMessage(), 'Duplicate column name')
+                || str_contains($e->getMessage(), 'Duplicate key name');
+
+            if ($alreadyApplied) {
+                echo "  (skipped — already applied) " . $statementSummary($statement) . "\n";
+                continue;
+            }
+
             fwrite(STDERR, "Failed in {$name}: " . $e->getMessage() . "\n");
             exit(1);
         }
