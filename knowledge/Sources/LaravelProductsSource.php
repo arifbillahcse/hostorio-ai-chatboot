@@ -58,7 +58,7 @@ final class LaravelProductsSource
         $rows = $this->laravel->select(
             sprintf(
                 'SELECT id, page_key, name, description, features, is_popular,
-                        badge_text, yearly_price, monthly_price, order_url
+                        badge_text, yearly_price, monthly_price, order_url, whmcs_pid
                    FROM `%s`
                   WHERE is_visible = 1
                   ORDER BY page_key, sort_order
@@ -77,7 +77,8 @@ final class LaravelProductsSource
                 continue;
             }
 
-            $body = $this->normalizer->normalize($this->buildBody($row));
+            $orderUrl = $this->resolveOrderUrl($row);
+            $body     = $this->normalizer->normalize($this->buildBody($row, $orderUrl));
 
             if ($body === '') {
                 continue;
@@ -88,7 +89,7 @@ final class LaravelProductsSource
                 sourceRef: (string) ($row['id'] ?? ''),
                 title: $title,
                 body: $body,
-                url: $this->nonEmpty((string) ($row['order_url'] ?? '')),
+                url: $orderUrl,
                 priority: 0,
             );
         }
@@ -100,11 +101,16 @@ final class LaravelProductsSource
 
     /**
      * Render one product row as plain-text copy: description, popularity
-     * badge, decoded feature bullets, then price.
+     * badge, decoded feature bullets, price, then the order link.
+     *
+     * The order link is spelled out as its own labelled line — not just set
+     * as the Document's `url` — so it sits directly in the text the model
+     * reads. Leaving it only in metadata invites the model to pattern-match
+     * a plausible-looking but wrong cart URL instead of quoting the real one.
      *
      * @param array<string, mixed> $row
      */
-    private function buildBody(array $row): string
+    private function buildBody(array $row, ?string $orderUrl): string
     {
         $lines = [];
 
@@ -138,14 +144,51 @@ final class LaravelProductsSource
             $lines[] = $price;
         }
 
+        if ($orderUrl !== null) {
+            $lines[] = 'Order link: ' . $orderUrl;
+        }
+
         return implode("\n", $lines);
     }
 
     /**
+     * The real order URL for this plan — the product's own `order_url` if
+     * one is set, otherwise a WHMCS cart link built from `whmcs_pid` and the
+     * configured cart base URL. Returns null when neither is available,
+     * rather than ever inventing one: an absent link is honest, a guessed
+     * `pid` is not.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function resolveOrderUrl(array $row): ?string
+    {
+        $explicit = $this->nonEmpty((string) ($row['order_url'] ?? ''));
+
+        if ($explicit !== null) {
+            return $explicit;
+        }
+
+        $cartBase = trim((string) Config::get('knowledge.laravel.cart_url', ''));
+        $whmcsPid = (int) ($row['whmcs_pid'] ?? 0);
+
+        if ($cartBase === '' || $whmcsPid <= 0) {
+            return null;
+        }
+
+        return rtrim($cartBase, '/') . '?a=add&pid=' . $whmcsPid;
+    }
+
+    /**
      * The `features` column is a JSON array of {value, text, is_new} objects
-     * rendered by the pricing page as bullet points. `text` is always the
-     * human-readable line; `value` is usually null in the data we've seen
-     * and `is_new` is purely a UI badge, so only `text` is worth indexing.
+     * rendered by the pricing page as bullet points.
+     *
+     * Two shapes show up in practice: some rows bake the quantity straight
+     * into `text` ("100% Pure 2GB NVMe", `value` null); others split it out
+     * into `value` with just the label in `text` (`value` 150, `text`
+     * "GB NVMe Space" — the page renders them together as "150 GB NVMe
+     * Space"). Dropping `value` loses every number on the second shape, which
+     * is most of the real plan specs (RAM, CPU, bandwidth, storage), so both
+     * are handled here.
      *
      * @return array<int, string>
      */
@@ -169,7 +212,15 @@ final class LaravelProductsSource
 
         foreach ($decoded as $item) {
             if (is_array($item)) {
-                $text = trim((string) ($item['text'] ?? ''));
+                $text  = trim((string) ($item['text'] ?? ''));
+                $value = $item['value'] ?? null;
+                $valueText = (is_string($value) || is_numeric($value)) ? trim((string) $value) : '';
+
+                // Only prefix when `text` doesn't already start with the
+                // value, so the baked-in-text shape isn't double-prefixed.
+                if ($valueText !== '' && !str_starts_with($text, $valueText)) {
+                    $text = $text === '' ? $valueText : $valueText . ' ' . $text;
+                }
             } else {
                 $text = trim((string) $item);
             }

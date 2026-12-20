@@ -86,6 +86,16 @@ return [
      */
     'laravel' => [
         'max_documents' => 2000,
+
+        /*
+         * WHMCS cart base URL, e.g. https://my.hostorio.com/cart.php
+         *
+         * Used only for a product row whose own `order_url` is blank: the
+         * link becomes `{cart_url}?a=add&pid={whmcs_pid}`. Leave blank to
+         * never guess a link for such a row — it is safer for the chatbot to
+         * have no order link than a wrong one.
+         */
+        'cart_url' => Env::get('LARAVEL_CART_URL', ''),
     ],
 
     /*
