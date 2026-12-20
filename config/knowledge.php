@@ -82,6 +82,13 @@ return [
     ],
 
     /*
+     * Laravel frontend ingestion (hosting-plan products table).
+     */
+    'laravel' => [
+        'max_documents' => 2000,
+    ],
+
+    /*
      * Manual notes default to this priority, above WordPress articles (0).
      */
     'manual_default_priority' => 10,

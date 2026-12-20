@@ -43,4 +43,17 @@ return [
         'pass'    => Env::get('WHMCS_DB_PASS', ''),
         'charset' => Env::get('WHMCS_DB_CHARSET', 'utf8mb4'),
     ],
+
+    // The Laravel frontend's own database (e.g. a site migrated off
+    // WordPress). Alternative or additional knowledge-base source to
+    // `wordpress` above — leave blank if not in use.
+    'laravel' => [
+        'host'         => Env::get('LARAVEL_DB_HOST', 'localhost'),
+        'port'         => Env::int('LARAVEL_DB_PORT', 3306),
+        'name'         => Env::get('LARAVEL_DB_NAME', ''),
+        'user'         => Env::get('LARAVEL_DB_USER', ''),
+        'pass'         => Env::get('LARAVEL_DB_PASS', ''),
+        'charset'      => Env::get('LARAVEL_DB_CHARSET', 'utf8mb4'),
+        'table_prefix' => Env::get('LARAVEL_TABLE_PREFIX', ''),
+    ],
 ];

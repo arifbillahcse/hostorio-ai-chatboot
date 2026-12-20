@@ -65,6 +65,13 @@ try {
             printf("  changed / unchanged   %d / %d\n",
                 $summary['wordpress']['changed'] ?? 0, $summary['wordpress']['unchanged'] ?? 0);
             printf("  deactivated upstream  %d\n", $summary['wordpress']['deactivated'] ?? 0);
+            echo str_repeat('-', 60) . "\n";
+            printf("  Laravel available     %s\n", ($summary['laravel']['available'] ?? false) ? 'yes' : 'no');
+            printf("  documents fetched     %d\n", $summary['laravel']['fetched'] ?? 0);
+            printf("  changed / unchanged   %d / %d\n",
+                $summary['laravel']['changed'] ?? 0, $summary['laravel']['unchanged'] ?? 0);
+            printf("  deactivated upstream  %d\n", $summary['laravel']['deactivated'] ?? 0);
+            echo str_repeat('-', 60) . "\n";
             printf("  documents indexed     %d\n", $summary['documents_indexed']);
             printf("  chunks written        %d\n", $summary['chunks_written']);
             printf("  chunks embedded       %d\n", $summary['chunks_embedded']);

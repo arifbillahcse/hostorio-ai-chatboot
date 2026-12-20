@@ -11,6 +11,7 @@ use Hostorio\Core\Request;
 use Hostorio\Core\Response;
 use Hostorio\Core\Security;
 use Hostorio\Database\AppDatabase;
+use Hostorio\Database\LaravelDatabase;
 use Hostorio\Database\WhmcsDatabase;
 use Hostorio\Database\WordPressDatabase;
 use Hostorio\Knowledge\Indexer;
@@ -330,6 +331,7 @@ final class AdminController
     {
         $app       = AppDatabase::instance();
         $wordpress = WordPressDatabase::instance();
+        $laravel   = LaravelDatabase::instance();
         $whmcs     = WhmcsDatabase::instance();
 
         $describe = static function (string $configPath): array {
@@ -376,6 +378,14 @@ final class AdminController
                     'connected'  => $wordpress->isConfigured() && $wordpress->ping(),
                     'installed'  => $wordpress->isConfigured() && $wordpress->looksLikeWordPress(),
                     'config'     => $describe('database.wordpress'),
+                ],
+                'laravel' => [
+                    'label'      => 'Laravel (knowledge base source)',
+                    'required'   => false,
+                    'configured' => $laravel->isConfigured(),
+                    'connected'  => $laravel->isConfigured() && $laravel->ping(),
+                    'installed'  => $laravel->isConfigured() && $laravel->looksLikeLaravel(),
+                    'config'     => $describe('database.laravel'),
                 ],
                 'whmcs' => [
                     'label'      => 'WHMCS (customer account context)',

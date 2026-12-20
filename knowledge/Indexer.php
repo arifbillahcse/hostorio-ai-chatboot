@@ -9,6 +9,7 @@ use Hostorio\Core\Logger;
 use Hostorio\Knowledge\Embeddings\EmbedderInterface;
 use Hostorio\Knowledge\Embeddings\NullEmbedder;
 use Hostorio\Knowledge\Embeddings\OpenAiEmbedder;
+use Hostorio\Knowledge\Sources\LaravelProductsSource;
 use Hostorio\Knowledge\Sources\WordPressSource;
 use Throwable;
 
@@ -78,9 +79,10 @@ class Indexer
     {
         $started = microtime(true);
 
-        $sync  = $this->syncWordPress();
-        $index = $this->indexPending();
-        $pruned = 0;
+        $sync        = $this->syncWordPress();
+        $laravelSync = $this->syncLaravel();
+        $index       = $this->indexPending();
+        $pruned      = 0;
 
         try {
             $pruned = $this->store->pruneExpired();
@@ -90,6 +92,7 @@ class Indexer
 
         $summary = [
             'wordpress'         => $sync,
+            'laravel'           => $laravelSync,
             'documents_indexed' => $index['documents'],
             'chunks_written'    => $index['chunks'],
             'chunks_embedded'   => $index['embedded'],
@@ -101,9 +104,9 @@ class Indexer
 
         $this->store->recordRun([
             'source'             => 'all',
-            'documents_seen'     => (int) ($sync['fetched'] ?? 0),
+            'documents_seen'     => (int) ($sync['fetched'] ?? 0) + (int) ($laravelSync['fetched'] ?? 0),
             'documents_indexed'  => $index['documents'],
-            'documents_skipped'  => (int) ($sync['unchanged'] ?? 0),
+            'documents_skipped'  => (int) ($sync['unchanged'] ?? 0) + (int) ($laravelSync['unchanged'] ?? 0),
             'chunks_written'     => $index['chunks'],
             'chunks_embedded'    => $index['embedded'],
             'embedding_cost_usd' => $index['cost_usd'],
@@ -156,6 +159,55 @@ class Indexer
 
         // Articles deleted or unpublished upstream stop being retrievable.
         $deactivated = $this->store->deactivateMissing(Document::SOURCE_WORDPRESS, $seenRefs);
+
+        return [
+            'available'   => true,
+            'fetched'     => count($documents),
+            'changed'     => $changed,
+            'unchanged'   => $unchanged,
+            'deactivated' => $deactivated,
+        ];
+    }
+
+    /**
+     * Pull hosting-plan content from the Laravel frontend's products table.
+     *
+     * @return array<string, mixed>
+     */
+    public function syncLaravel(): array
+    {
+        $source = LaravelProductsSource::make();
+
+        if (!$source->isAvailable()) {
+            return ['available' => false, 'fetched' => 0, 'changed' => 0, 'unchanged' => 0, 'deactivated' => 0];
+        }
+
+        try {
+            $documents = $source->fetch();
+        } catch (Throwable $e) {
+            Logger::error('Laravel sync failed', ['error' => $e->getMessage()]);
+
+            return ['available' => true, 'error' => $e->getMessage(), 'fetched' => 0, 'changed' => 0, 'unchanged' => 0, 'deactivated' => 0];
+        }
+
+        $changed   = 0;
+        $unchanged = 0;
+        $seenRefs  = [];
+
+        foreach ($documents as $document) {
+            $seenRefs[] = $document->sourceRef;
+
+            $result = $this->store->upsertDocument($document, $document->hash($this->normalizer));
+
+            if ($result['changed']) {
+                $changed++;
+            } else {
+                $unchanged++;
+            }
+        }
+
+        // Products hidden or deleted upstream stop being retrievable.
+        $deactivated = $this->store->deactivateMissing(Document::SOURCE_LARAVEL, $seenRefs);
 
         return [
             'available'   => true,
