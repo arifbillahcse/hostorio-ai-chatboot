@@ -237,6 +237,14 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
                 Show “AI assistant — answers may be imperfect” under the composer
             </label>
         </div>
+
+        <div class="field">
+            <label style="font-weight:400;font-size:14px">
+                <input type="checkbox" name="<?= $e($field('widget.show_sources')) ?>" value="1"
+                    <?= $get('widget.show_sources') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                Show “Sources” citations under an answer
+            </label>
+        </div>
     </div>
 
     <div class="actions">

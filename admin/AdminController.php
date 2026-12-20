@@ -774,7 +774,7 @@ final class AdminController
 
         // Checkboxes are absent from the body when unticked, so they are read
         // explicitly rather than through the loop above.
-        foreach (['chat.tools.enabled', 'chat.tools.enable_actions', 'widget.typewriter', 'widget.branding'] as $flag) {
+        foreach (['chat.tools.enabled', 'chat.tools.enable_actions', 'widget.typewriter', 'widget.branding', 'widget.show_sources'] as $flag) {
             $field = str_replace('.', '__', $flag);
             $store->set($flag, $request->input($field) !== null);
         }

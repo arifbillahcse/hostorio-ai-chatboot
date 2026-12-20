@@ -54,4 +54,12 @@ return [
 
     /* Show "powered by" under the composer. */
     'branding'     => Env::bool('WIDGET_BRANDING', false),
+
+    /*
+     * Show the "[1] Article title" citation list under an answer that used
+     * the knowledge base. Disable if customers should only see the reply
+     * text — the citations still exist internally, they are just stripped
+     * from the API response before it reaches the browser.
+     */
+    'show_sources' => Env::bool('WIDGET_SHOW_SOURCES', true),
 ];

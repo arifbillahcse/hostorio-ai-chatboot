@@ -78,6 +78,7 @@ final class SettingsStore
         'widget.suggestions',
         'widget.typewriter',
         'widget.branding',
+        'widget.show_sources',
 
         // Context budget
         'context.max_tokens',

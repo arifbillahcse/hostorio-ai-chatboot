@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Hostorio\Chat;
 
+use Hostorio\Core\Config;
+
 /**
  * A finished answer, plus what it took to produce.
  */
@@ -36,9 +38,34 @@ final class ChatReply
      * metrics, and a customer-facing endpoint should not publish what each
      * answer costs to produce. The admin panel reads them from the database.
      *
+     * Citations are stripped here too when `widget.show_sources` is off —
+     * they still exist on this object (toArray() below keeps them), this
+     * just controls what a customer's browser ever receives.
+     *
      * @return array<string, mixed>
      */
     public function toPublicArray(): array
+    {
+        return [
+            'answer'          => $this->text,
+            'conversation_id' => $this->conversationId,
+            'sources'         => Config::get('widget.show_sources', true) ? $this->sources : [],
+            'actions'         => array_map(
+                static fn (array $c): array => ['name' => $c['name'], 'outcome' => $c['outcome']],
+                $this->toolCalls
+            ),
+            'truncated'       => $this->truncated,
+        ];
+    }
+
+    /**
+     * Full detail, for the CLI and the admin panel — always includes
+     * citations regardless of the customer-facing `widget.show_sources`
+     * setting, since an operator debugging an answer needs to see them.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
     {
         return [
             'answer'          => $this->text,
@@ -49,24 +76,13 @@ final class ChatReply
                 $this->toolCalls
             ),
             'truncated'       => $this->truncated,
-        ];
-    }
-
-    /**
-     * Full detail, for the CLI and the admin panel.
-     *
-     * @return array<string, mixed>
-     */
-    public function toArray(): array
-    {
-        return $this->toPublicArray() + [
-            'provider'       => $this->provider,
-            'model'          => $this->model,
-            'query_type'     => $this->queryType,
-            'cost_usd'       => $this->costUsd,
-            'input_tokens'   => $this->inputTokens,
-            'output_tokens'  => $this->outputTokens,
-            'context_tokens' => $this->contextTokens,
+            'provider'        => $this->provider,
+            'model'           => $this->model,
+            'query_type'      => $this->queryType,
+            'cost_usd'        => $this->costUsd,
+            'input_tokens'    => $this->inputTokens,
+            'output_tokens'   => $this->outputTokens,
+            'context_tokens'  => $this->contextTokens,
         ];
     }
 }
