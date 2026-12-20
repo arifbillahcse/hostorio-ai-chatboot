@@ -167,8 +167,22 @@ final class ChatEngine
          * top of theirs would mean two replies arriving for one question —
          * worse than the customer just waiting — so the model is never
          * called at all; only the question is stored, for the agent to see.
+         *
+         * Checked defensively, same as the storage calls above: an unmigrated
+         * database (phase7.sql not yet applied) must not take the whole chat
+         * down over a feature the customer never asked for.
          */
-        if ($conversationId !== null && $this->conversations->isHumanHandled($conversationId)) {
+        $humanHandled = false;
+
+        if ($conversationId !== null) {
+            try {
+                $humanHandled = $this->conversations->isHumanHandled($conversationId);
+            } catch (Throwable $e) {
+                Logger::error('Checking human-handoff status failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if ($humanHandled) {
             $reply = new ChatReply(
                 text: (string) Config::get(
                     'chat.human_handoff_message',
