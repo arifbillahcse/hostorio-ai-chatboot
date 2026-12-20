@@ -57,8 +57,8 @@ final class LaravelProductsSource
 
         $rows = $this->laravel->select(
             sprintf(
-                'SELECT id, page_key, name, description, features, show_original_price,
-                        yearly_price, monthly_price, order_url
+                'SELECT id, page_key, name, description, features, is_popular,
+                        badge_text, yearly_price, monthly_price, order_url
                    FROM `%s`
                   WHERE is_visible = 1
                   ORDER BY page_key, sort_order
@@ -99,8 +99,8 @@ final class LaravelProductsSource
     }
 
     /**
-     * Render one product row as plain-text copy: description, decoded
-     * feature bullets, then price.
+     * Render one product row as plain-text copy: description, popularity
+     * badge, decoded feature bullets, then price.
      *
      * @param array<string, mixed> $row
      */
@@ -118,6 +118,14 @@ final class LaravelProductsSource
 
         if ($description !== '') {
             $lines[] = $description;
+        }
+
+        $badge = trim((string) ($row['badge_text'] ?? ''));
+
+        if ((int) ($row['is_popular'] ?? 0) === 1) {
+            $lines[] = $badge !== '' ? "Badge: {$badge} (most popular plan)" : 'This is the most popular plan.';
+        } elseif ($badge !== '') {
+            $lines[] = 'Badge: ' . $badge;
         }
 
         foreach ($this->decodeFeatures((string) ($row['features'] ?? '')) as $feature) {
