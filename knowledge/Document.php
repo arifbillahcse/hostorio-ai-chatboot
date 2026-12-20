@@ -14,9 +14,10 @@ namespace Hostorio\Knowledge;
  */
 final class Document
 {
-    public const SOURCE_WORDPRESS = 'wordpress';
-    public const SOURCE_LARAVEL   = 'laravel';
-    public const SOURCE_MANUAL    = 'manual';
+    public const SOURCE_WORDPRESS     = 'wordpress';
+    public const SOURCE_LARAVEL       = 'laravel';
+    public const SOURCE_WHMCS_DOMAINS = 'whmcs_domains';
+    public const SOURCE_MANUAL        = 'manual';
 
     public function __construct(
         public readonly string $source,

@@ -10,6 +10,7 @@ use Hostorio\Knowledge\Embeddings\EmbedderInterface;
 use Hostorio\Knowledge\Embeddings\NullEmbedder;
 use Hostorio\Knowledge\Embeddings\OpenAiEmbedder;
 use Hostorio\Knowledge\Sources\LaravelProductsSource;
+use Hostorio\Knowledge\Sources\WhmcsDomainPricingSource;
 use Hostorio\Knowledge\Sources\WordPressSource;
 use Throwable;
 
@@ -81,6 +82,7 @@ class Indexer
 
         $sync        = $this->syncWordPress();
         $laravelSync = $this->syncLaravel();
+        $whmcsSync   = $this->syncWhmcsDomains();
         $index       = $this->indexPending();
         $pruned      = 0;
 
@@ -93,6 +95,7 @@ class Indexer
         $summary = [
             'wordpress'         => $sync,
             'laravel'           => $laravelSync,
+            'whmcs_domains'     => $whmcsSync,
             'documents_indexed' => $index['documents'],
             'chunks_written'    => $index['chunks'],
             'chunks_embedded'   => $index['embedded'],
@@ -104,9 +107,11 @@ class Indexer
 
         $this->store->recordRun([
             'source'             => 'all',
-            'documents_seen'     => (int) ($sync['fetched'] ?? 0) + (int) ($laravelSync['fetched'] ?? 0),
+            'documents_seen'     => (int) ($sync['fetched'] ?? 0) + (int) ($laravelSync['fetched'] ?? 0)
+                + (int) ($whmcsSync['fetched'] ?? 0),
             'documents_indexed'  => $index['documents'],
-            'documents_skipped'  => (int) ($sync['unchanged'] ?? 0) + (int) ($laravelSync['unchanged'] ?? 0),
+            'documents_skipped'  => (int) ($sync['unchanged'] ?? 0) + (int) ($laravelSync['unchanged'] ?? 0)
+                + (int) ($whmcsSync['unchanged'] ?? 0),
             'chunks_written'     => $index['chunks'],
             'chunks_embedded'    => $index['embedded'],
             'embedding_cost_usd' => $index['cost_usd'],
@@ -208,6 +213,55 @@ class Indexer
 
         // Products hidden or deleted upstream stop being retrievable.
         $deactivated = $this->store->deactivateMissing(Document::SOURCE_LARAVEL, $seenRefs);
+
+        return [
+            'available'   => true,
+            'fetched'     => count($documents),
+            'changed'     => $changed,
+            'unchanged'   => $unchanged,
+            'deactivated' => $deactivated,
+        ];
+    }
+
+    /**
+     * Pull domain registration/renewal/transfer pricing from WHMCS.
+     *
+     * @return array<string, mixed>
+     */
+    public function syncWhmcsDomains(): array
+    {
+        $source = WhmcsDomainPricingSource::make();
+
+        if (!$source->isAvailable()) {
+            return ['available' => false, 'fetched' => 0, 'changed' => 0, 'unchanged' => 0, 'deactivated' => 0];
+        }
+
+        try {
+            $documents = $source->fetch();
+        } catch (Throwable $e) {
+            Logger::error('WHMCS domain pricing sync failed', ['error' => $e->getMessage()]);
+
+            return ['available' => true, 'error' => $e->getMessage(), 'fetched' => 0, 'changed' => 0, 'unchanged' => 0, 'deactivated' => 0];
+        }
+
+        $changed   = 0;
+        $unchanged = 0;
+        $seenRefs  = [];
+
+        foreach ($documents as $document) {
+            $seenRefs[] = $document->sourceRef;
+
+            $result = $this->store->upsertDocument($document, $document->hash($this->normalizer));
+
+            if ($result['changed']) {
+                $changed++;
+            } else {
+                $unchanged++;
+            }
+        }
+
+        // A TLD removed or stopped being sold in WHMCS stops being retrievable.
+        $deactivated = $this->store->deactivateMissing(Document::SOURCE_WHMCS_DOMAINS, $seenRefs);
 
         return [
             'available'   => true,

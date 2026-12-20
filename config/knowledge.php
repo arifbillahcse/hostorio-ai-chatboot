@@ -100,6 +100,23 @@ return [
     ],
 
     /*
+     * WHMCS domain pricing ingestion.
+     *
+     * Register/renew/transfer prices live only inside WHMCS itself (the
+     * Laravel frontend fetches them live from the WHMCS API and never stores
+     * them in its own database) — this reads them straight from WHMCS's own
+     * `tbldomainpricing`/`tblpricing` tables over the same read-only
+     * connection `WhmcsContext` uses for per-customer account lookups.
+     */
+    'whmcs' => [
+        'max_documents' => 500,
+
+        // Linked from each domain-pricing document so a customer has
+        // somewhere to actually register, not just a quoted number.
+        'domains_page_url' => Env::get('WHMCS_DOMAINS_PAGE_URL', 'https://hostorio.com/domain-registration/'),
+    ],
+
+    /*
      * Manual notes default to this priority, above WordPress articles (0).
      */
     'manual_default_priority' => 10,

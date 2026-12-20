@@ -72,6 +72,12 @@ try {
                 $summary['laravel']['changed'] ?? 0, $summary['laravel']['unchanged'] ?? 0);
             printf("  deactivated upstream  %d\n", $summary['laravel']['deactivated'] ?? 0);
             echo str_repeat('-', 60) . "\n";
+            printf("  WHMCS domains avail.  %s\n", ($summary['whmcs_domains']['available'] ?? false) ? 'yes' : 'no');
+            printf("  documents fetched     %d\n", $summary['whmcs_domains']['fetched'] ?? 0);
+            printf("  changed / unchanged   %d / %d\n",
+                $summary['whmcs_domains']['changed'] ?? 0, $summary['whmcs_domains']['unchanged'] ?? 0);
+            printf("  deactivated upstream  %d\n", $summary['whmcs_domains']['deactivated'] ?? 0);
+            echo str_repeat('-', 60) . "\n";
             printf("  documents indexed     %d\n", $summary['documents_indexed']);
             printf("  chunks written        %d\n", $summary['chunks_written']);
             printf("  chunks embedded       %d\n", $summary['chunks_embedded']);
