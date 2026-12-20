@@ -152,24 +152,35 @@ final class LaravelProductsSource
     }
 
     /**
-     * The real order URL for this plan — the product's own `order_url` if
-     * one is set, otherwise a WHMCS cart link built from `whmcs_pid` and the
-     * configured cart base URL. Returns null when neither is available,
-     * rather than ever inventing one: an absent link is honest, a guessed
-     * `pid` is not.
+     * The real order URL for this plan — mirrors `Product::productUrl()` in
+     * the Laravel app exactly, rather than trusting `order_url` verbatim.
+     *
+     * That method never trusts a stored `order_url`'s own `pid=` either: it
+     * always overwrites it with the product's actual `whmcs_pid`, because the
+     * two can drift out of sync (an `order_url` copy-pasted from another
+     * plan, or a product's WHMCS id changed after the link was typed in).
+     * Skipping that step is exactly what caused the wrong cart links seen in
+     * production, so it is reproduced here rather than just taking
+     * `order_url` at face value.
+     *
+     * Falls back to a cart link built from `whmcs_pid` when `order_url` is
+     * blank, and returns null — never a guess — when neither is available.
      *
      * @param array<string, mixed> $row
      */
     private function resolveOrderUrl(array $row): ?string
     {
         $explicit = $this->nonEmpty((string) ($row['order_url'] ?? ''));
+        $whmcsPid = (int) ($row['whmcs_pid'] ?? 0);
 
         if ($explicit !== null) {
-            return $explicit;
+            // A no-op when `explicit` has no `pid=` to replace — safe either way.
+            return $whmcsPid > 0
+                ? (string) preg_replace('/([?&])pid=\d+/', '${1}pid=' . $whmcsPid, $explicit, 1)
+                : $explicit;
         }
 
         $cartBase = trim((string) Config::get('knowledge.laravel.cart_url', ''));
-        $whmcsPid = (int) ($row['whmcs_pid'] ?? 0);
 
         if ($cartBase === '' || $whmcsPid <= 0) {
             return null;

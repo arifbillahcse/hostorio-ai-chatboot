@@ -88,14 +88,15 @@ return [
         'max_documents' => 2000,
 
         /*
-         * WHMCS cart base URL, e.g. https://my.hostorio.com/cart.php
+         * WHMCS cart base URL. Defaults to the same fallback the Laravel app
+         * itself uses when its `client_area_url` setting is blank
+         * (WhmcsService::productUrl()) — set LARAVEL_CART_URL only if that
+         * setting is actually configured to something else.
          *
          * Used only for a product row whose own `order_url` is blank: the
-         * link becomes `{cart_url}?a=add&pid={whmcs_pid}`. Leave blank to
-         * never guess a link for such a row — it is safer for the chatbot to
-         * have no order link than a wrong one.
+         * link becomes `{cart_url}?a=add&pid={whmcs_pid}`.
          */
-        'cart_url' => Env::get('LARAVEL_CART_URL', ''),
+        'cart_url' => Env::get('LARAVEL_CART_URL', 'https://my.hostorio.com/cart.php'),
     ],
 
     /*
