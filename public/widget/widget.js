@@ -352,12 +352,17 @@
             '.bubble a { color: inherit; text-decoration: underline; }',
             '.msg.bot .bubble a { color: #1d4ed8; }',
             '.agent-label { font-size: 11px; color: #166534; font-weight: 600; margin-bottom: 2px; }',
-            '.handoff { text-align: center; padding: 2px 0 8px; }',
+            '.handoff { text-align: center; padding: 6px 0 2px; }',
             '.handoff button {',
-            '  background: none; border: none; color: #6b7280; font-size: 12px;',
-            '  text-decoration: underline; cursor: pointer; padding: 4px;',
+            '  display: inline-flex; align-items: center; gap: 6px;',
+            '  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;',
+            '  background: #fff; color: #374151; border: 1px solid #d1d5db; border-radius: 999px;',
+            '  padding: 7px 14px; transition: border-color .15s ease, color .15s ease;',
             '}',
-            '.handoff button:disabled { cursor: default; text-decoration: none; opacity: .7; }',
+            '.handoff button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }',
+            '.handoff button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }',
+            '.handoff button svg { width: 14px; height: 14px; flex: none; }',
+            '.handoff button:disabled { cursor: default; opacity: .6; }',
             '.bubble ul { margin: 6px 0; padding-left: 20px; }',
             '.sources { margin-top: 8px; font-size: 12px; color: #6b7280; }',
             '.sources strong { display: block; margin-bottom: 2px; font-weight: 600; }',
@@ -1142,9 +1147,16 @@
 
             var handoffButton = document.createElement('button');
             handoffButton.type = 'button';
-            handoffButton.textContent = 'Talk to a human';
+            handoffButton.appendChild(icon([
+                'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H3v-7a9 9 0 0 1 18 0v7h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3'
+            ]));
+
+            var handoffLabel = document.createElement('span');
+            handoffLabel.textContent = 'Talk to a human';
+            handoffButton.appendChild(handoffLabel);
+
             handoffButton.addEventListener('click', function () {
-                requestHuman(handoffButton);
+                requestHuman(handoffButton, handoffLabel);
             });
 
             handoffWrap.appendChild(handoffButton);
@@ -1451,7 +1463,7 @@
         }
     }
 
-    function requestHuman(button) {
+    function requestHuman(button, label) {
         if (!conversationId) {
             // No thread to flag yet — send a first message before asking for
             // a human, same as a real support chat would require.
@@ -1459,7 +1471,7 @@
         }
 
         button.disabled = true;
-        button.textContent = 'Connecting you to our team…';
+        label.textContent = 'Connecting you to our team…';
 
         var headers = { 'Content-Type': 'application/json' };
 
@@ -1488,10 +1500,10 @@
             }
 
             button.disabled = false;
-            button.textContent = 'Talk to a human';
+            label.textContent = 'Talk to a human';
         }).catch(function () {
             button.disabled = false;
-            button.textContent = 'Talk to a human';
+            label.textContent = 'Talk to a human';
         });
     }
 

@@ -94,11 +94,11 @@ $qs = static function (array $overrides) use ($search, $page): string {
                     <span class="dept-dot <?= $e($deptClass($row)) ?>"></span>
                     <span class="crow-body">
                         <span class="who">
-                            <?= $identityLine($row) ?>
+                            <span class="name"><?= $identityLine($row) ?></span>
                             <?php if ((int) ($row['human_takeover'] ?? 0) === 1): ?>
-                                <span class="pill" style="background:#dcfce7;color:#166534">Agent</span>
+                                <span class="pill agent">Agent</span>
                             <?php elseif ((int) ($row['needs_human'] ?? 0) === 1): ?>
-                                <span class="pill" style="background:#fef3c7;color:#92400e">Needs reply</span>
+                                <span class="pill needs-human">Needs reply</span>
                             <?php endif; ?>
                         </span>
                         <span class="prev"><?= $row['title'] === '' ? '(untitled)' : $e($row['title']) ?></span>
@@ -130,58 +130,62 @@ $qs = static function (array $overrides) use ($search, $page): string {
                     <div style="display:flex;gap:8px;align-items:center">
                         <span class="pill <?= $e($deptClass($selected)) ?>"><?= $e($deptLabel($selected)) ?></span>
                         <?php if ((int) ($selected['human_takeover'] ?? 0) === 1): ?>
-                            <span class="pill" style="background:#dcfce7;color:#166534">Agent handling this</span>
+                            <span class="pill agent">Agent handling this</span>
                         <?php elseif ((int) ($selected['needs_human'] ?? 0) === 1): ?>
-                            <span class="pill" style="background:#fef3c7;color:#92400e">Customer asked for a human</span>
+                            <span class="pill needs-human">Customer asked for a human</span>
                         <?php endif; ?>
                         <a class="btn secondary"
                            href="<?= $e($base . '/conversation/export?id=' . urlencode((string) $selected['public_id'])) ?>">Export</a>
                     </div>
                 </div>
 
-                <?php if ($selectedMessages === []): ?>
-                    <div class="empty" style="border:0;background:transparent">This conversation has no messages yet.</div>
-                <?php else: ?>
-                    <?php foreach ($selectedMessages as $message): ?>
-                        <?php
-                            $bubbleClass = match ($message['role']) {
-                                'user'  => 'user',
-                                'agent' => 'agent',
-                                default => 'bot',
-                            };
-                        ?>
-                        <?php if ($message['role'] === 'agent'): ?>
-                            <div class="meta" style="margin:6px 0 2px">You (agent)</div>
-                        <?php endif; ?>
-                        <div class="bubble <?= $e($bubbleClass) ?>"><?= $e($message['content']) ?></div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-
-                <div style="margin-top:12px;display:flex;gap:8px;align-items:flex-end">
-                    <form method="post" action="<?= $e($base . '/conversations?id=' . urlencode((string) $selected['public_id'])) ?>"
-                          style="display:flex;gap:8px;align-items:flex-end;flex:1">
-                        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                        <input type="hidden" name="action" value="agent-reply">
-                        <input type="hidden" name="id" value="<?= $e((string) $selected['public_id']) ?>">
-                        <div class="field" style="margin-bottom:0;flex:1">
-                            <label for="agent-reply-text">Reply as a human agent</label>
-                            <input type="text" id="agent-reply-text" name="message" autocomplete="off"
-                                   placeholder="Type a reply the customer will see in the chat…">
-                        </div>
-                        <button class="btn" type="submit">Send</button>
-                    </form>
-
-                    <?php if ((int) ($selected['human_takeover'] ?? 0) === 1): ?>
-                        <form method="post" action="<?= $e($base . '/conversations?id=' . urlencode((string) $selected['public_id'])) ?>">
-                            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
-                            <input type="hidden" name="action" value="agent-release">
-                            <input type="hidden" name="id" value="<?= $e((string) $selected['public_id']) ?>">
-                            <button class="btn secondary" type="submit">Hand back to AI</button>
-                        </form>
+                <div class="t-body">
+                    <?php if ($selectedMessages === []): ?>
+                        <div class="empty" style="border:0;background:transparent">This conversation has no messages yet.</div>
+                    <?php else: ?>
+                        <?php foreach ($selectedMessages as $message): ?>
+                            <?php
+                                $bubbleClass = match ($message['role']) {
+                                    'user'  => 'user',
+                                    'agent' => 'agent',
+                                    default => 'bot',
+                                };
+                            ?>
+                            <?php if ($message['role'] === 'agent'): ?>
+                                <div class="meta" style="margin:6px 0 2px">You (agent)</div>
+                            <?php endif; ?>
+                            <div class="bubble <?= $e($bubbleClass) ?>"><?= $e($message['content']) ?></div>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
-                <div class="hint" style="margin-top:6px">
-                    Sending a reply stops the assistant from answering this conversation automatically.
+
+                <div class="t-reply">
+                    <div style="display:flex;gap:8px;align-items:flex-end">
+                        <form method="post" action="<?= $e($base . '/conversations?id=' . urlencode((string) $selected['public_id'])) ?>"
+                              style="display:flex;gap:8px;align-items:flex-end;flex:1">
+                            <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                            <input type="hidden" name="action" value="agent-reply">
+                            <input type="hidden" name="id" value="<?= $e((string) $selected['public_id']) ?>">
+                            <div class="field" style="margin-bottom:0;flex:1">
+                                <label for="agent-reply-text">Reply as a human agent</label>
+                                <input type="text" id="agent-reply-text" name="message" autocomplete="off"
+                                       placeholder="Type a reply the customer will see in the chat…">
+                            </div>
+                            <button class="btn" type="submit">Send</button>
+                        </form>
+
+                        <?php if ((int) ($selected['human_takeover'] ?? 0) === 1): ?>
+                            <form method="post" action="<?= $e($base . '/conversations?id=' . urlencode((string) $selected['public_id'])) ?>">
+                                <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+                                <input type="hidden" name="action" value="agent-release">
+                                <input type="hidden" name="id" value="<?= $e((string) $selected['public_id']) ?>">
+                                <button class="btn secondary" type="submit">Hand back to AI</button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                    <div class="hint" style="margin-top:6px">
+                        Sending a reply stops the assistant from answering this conversation automatically.
+                    </div>
                 </div>
             <?php endif; ?>
         </div>

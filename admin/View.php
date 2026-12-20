@@ -207,6 +207,8 @@ width:100%;font:inherit;padding:9px 11px;border:1px solid #d1d5db;border-radius:
 textarea{min-height:110px;resize:vertical}
 .field{margin-bottom:15px}
 .hint{font-size:12px;color:#6b7280;margin-top:4px}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer}
+.check input{width:auto;margin:3px 0 0;flex:none}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 button.btn,a.btn{display:inline-block;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;
 background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 16px}
@@ -246,18 +248,24 @@ text-decoration:none;color:inherit}
 .dept-dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
 .dept-dot.sales{background:#2563eb}
 .dept-dot.services{background:#7c3aed}
-.crow-body{min-width:0}
-.crow .who{display:block;font-weight:600;font-size:13px}
+.crow-body{min-width:0;flex:1}
+.crow .who{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.crow .who span.name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crow .prev{display:block;color:#6b7280;font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crow .meta{display:block;color:#9ca3af;font-size:11px;margin-top:3px}
-.transcript{padding:16px;max-height:640px;overflow-y:auto}
+.transcript{display:flex;flex-direction:column;max-height:640px}
+@media (max-width:720px){.transcript{max-height:520px}}
 .t-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;
-margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f3f4f6}
+flex:none;padding:16px 16px 12px;border-bottom:1px solid #f3f4f6}
 .t-head .who{font-size:15px;font-weight:700}
 .t-head .sub{color:#6b7280;font-size:12px;margin-top:2px}
-.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.t-body{flex:1 1 auto;overflow-y:auto;padding:14px 16px}
+.t-reply{flex:none;padding:12px 16px;border-top:1px solid #f3f4f6;background:#fafafa}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
 .pill.sales{background:#dbeafe;color:#2563eb}
 .pill.services{background:#ede9fe;color:#7c3aed}
+.pill.agent{background:#dcfce7;color:#166534}
+.pill.needs-human{background:#fef3c7;color:#92400e}
 CSS;
     }
 }

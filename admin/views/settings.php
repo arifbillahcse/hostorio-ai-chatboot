@@ -154,18 +154,18 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
         </div>
 
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('chat.tools.enabled')) ?>" value="1"
-                    <?= $get('chat.tools.enabled') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('chat.tools.enabled') ? 'checked' : '' ?>>
                 Let the assistant look things up (service status, etc.)
             </label>
             <div class="hint">Tools are only ever offered to signed-in, verified customers.</div>
         </div>
 
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('chat.tools.enable_actions')) ?>" value="1"
-                    <?= $get('chat.tools.enable_actions') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('chat.tools.enable_actions') ? 'checked' : '' ?>>
                 Allow actions that change things (password reset, service restart)
             </label>
             <div class="hint">
@@ -223,40 +223,44 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
         </div>
 
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('widget.typewriter')) ?>" value="1"
-                    <?= $get('widget.typewriter') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('widget.typewriter') ? 'checked' : '' ?>>
                 Reveal answers progressively
             </label>
         </div>
 
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('widget.branding')) ?>" value="1"
-                    <?= $get('widget.branding') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('widget.branding') ? 'checked' : '' ?>>
                 Show “AI assistant — answers may be imperfect” under the composer
             </label>
         </div>
 
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('widget.show_sources')) ?>" value="1"
-                    <?= $get('widget.show_sources') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('widget.show_sources') ? 'checked' : '' ?>>
                 Show “Sources” citations under an answer
-            </label>
-        </div>
-
-        <div class="field">
-            <label style="font-weight:400;font-size:14px">
-                <input type="checkbox" name="<?= $e($field('widget.humanHandoff')) ?>" value="1"
-                    <?= $get('widget.humanHandoff') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
-                Show a “Talk to a human” link in the widget
             </label>
         </div>
     </div>
 
     <h2>Human agent handoff</h2>
+    <p class="muted" style="font-size:13px;margin-top:-4px">
+        Let a customer ask a real person for help, and notice when one does. Reply from
+        Admin → Conversations; the assistant stops answering that thread automatically once you do.
+    </p>
     <div class="card">
+        <div class="field">
+            <label class="check">
+                <input type="checkbox" name="<?= $e($field('widget.humanHandoff')) ?>" value="1"
+                    <?= $get('widget.humanHandoff') ? 'checked' : '' ?>>
+                Show a “Talk to a human” button in the widget
+            </label>
+        </div>
+
         <div class="field">
             <label for="<?= $e($field('notifications.escalation_email')) ?>">Notify this email</label>
             <input type="email" id="<?= $e($field('notifications.escalation_email')) ?>"
@@ -265,14 +269,14 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
                    placeholder="support@yourcompany.com">
             <div class="hint">
                 Sent once per escalation when a customer taps “Talk to a human” — not repeated while
-                they wait. Leave blank to rely on checking Admin → Conversations instead. Reply from
-                there; the assistant stops answering that thread automatically once you do.
+                they wait. Leave blank to rely on checking Admin → Conversations instead.
             </div>
         </div>
+
         <div class="field">
-            <label style="font-weight:400;font-size:14px">
+            <label class="check">
                 <input type="checkbox" name="<?= $e($field('notifications.notify_new_conversation')) ?>" value="1"
-                    <?= $get('notifications.notify_new_conversation') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                    <?= $get('notifications.notify_new_conversation') ? 'checked' : '' ?>>
                 Also email me whenever any new conversation starts
             </label>
             <div class="hint">
