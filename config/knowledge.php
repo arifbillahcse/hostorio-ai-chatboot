@@ -111,6 +111,10 @@ return [
     'whmcs' => [
         'max_documents' => 500,
 
+        // Which WHMCS currency (tblcurrencies.code) to quote. Only one is
+        // surfaced — see WhmcsDomainPricingSource's docblock for why.
+        'currency_code' => Env::get('WHMCS_PRICING_CURRENCY', 'BDT'),
+
         // Linked from each domain-pricing document so a customer has
         // somewhere to actually register, not just a quoted number.
         'domains_page_url' => Env::get('WHMCS_DOMAINS_PAGE_URL', 'https://hostorio.com/domain-registration/'),

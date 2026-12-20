@@ -29,8 +29,20 @@ use Hostorio\Knowledge\TextNormalizer;
  * sits in `msetupfee` — `qsetupfee`/`ssetupfee`/`asetupfee`/`bsetupfee` and
  * then `monthly`/`quarterly`/`semiannually`/`annually`/`biennially` continue
  * the sequence for years 2-10, which customers rarely ask about, so only the
- * 1-year price is surfaced here. A value of -1.00 means that cycle isn't
- * sold for that TLD/currency and is skipped.
+ * 1-year price is surfaced here.
+ *
+ * Only one currency is surfaced (`knowledge.whmcs.currency_code`, BDT by
+ * default), not every currency WHMCS knows about. A full dump of the real
+ * pricing table showed the primary currency (BDT) is internally consistent —
+ * every cell is either a real positive price or the proper "not sold" sentinel
+ * (-1.00) — while the secondary currency mixes that sentinel with bogus 0.00
+ * placeholders and, for several TLDs, values that are obvious data-entry
+ * mistakes (".org" priced at $1,644/year — the exact same number as its BDT
+ * price, not a real USD registrar rate). Quoting that column to a customer
+ * would mean confidently stating a wrong price, which is worse than not
+ * mentioning it. Restricting to the one currency that's actually trustworthy
+ * sidesteps that rather than trying to heuristically guess which USD values
+ * are real.
  */
 final class WhmcsDomainPricingSource
 {
@@ -73,7 +85,14 @@ final class WhmcsDomainPricingSource
             return [];
         }
 
-        $maxDocs = max(1, (int) Config::get('knowledge.whmcs.max_documents', 500));
+        $maxDocs    = max(1, (int) Config::get('knowledge.whmcs.max_documents', 500));
+        $currencyId = $this->resolveCurrencyId();
+
+        if ($currencyId === null) {
+            Logger::warning('WHMCS domain pricing skipped: configured currency not found in tblcurrencies');
+
+            return [];
+        }
 
         $extensions = $this->whmcs->select(
             sprintf(
@@ -86,10 +105,10 @@ final class WhmcsDomainPricingSource
             return [];
         }
 
-        $currencies = $this->currencyCodes();
-        $prices     = $this->priceMap();
-        $pageUrl    = trim((string) Config::get('knowledge.whmcs.domains_page_url', ''));
-        $documents  = [];
+        $currencyCode = (string) Config::get('knowledge.whmcs.currency_code', 'BDT');
+        $prices       = $this->priceMap($currencyId);
+        $pageUrl      = trim((string) Config::get('knowledge.whmcs.domains_page_url', ''));
+        $documents    = [];
 
         foreach ($extensions as $row) {
             $id        = (int) ($row['id'] ?? 0);
@@ -99,12 +118,12 @@ final class WhmcsDomainPricingSource
                 continue;
             }
 
-            $body = $this->normalizer->normalize($this->buildBody($extension, $id, $prices, $currencies));
+            $body = $this->normalizer->normalize($this->buildBody($extension, $id, $prices, $currencyCode));
 
             if ($body === '') {
-                // No cycle is priced for this TLD in any currency — nothing
-                // worth telling a customer, so skip it rather than index an
-                // empty "we don't sell this" line.
+                // Not sold in this currency on any cycle — nothing worth
+                // telling a customer, so skip it rather than index an empty
+                // "we don't sell this" line.
                 continue;
             }
 
@@ -124,79 +143,76 @@ final class WhmcsDomainPricingSource
     }
 
     /**
-     * @param array<int, array<string, array<int, float>>> $prices keyed [relid][type][currency]
-     * @param array<int, string> $currencies keyed by currency id
+     * @param array<int, array<string, float>> $prices keyed [relid][type] => price
      */
-    private function buildBody(string $extension, int $relid, array $prices, array $currencies): string
+    private function buildBody(string $extension, int $relid, array $prices, string $currencyCode): string
     {
         $lines = ['Domain extension: ' . $extension];
 
         foreach (self::TYPES as $type => $label) {
-            $parts = [];
+            $value = $prices[$relid][$type] ?? null;
 
-            foreach ($currencies as $currencyId => $code) {
-                $value = $prices[$relid][$type][$currencyId] ?? null;
-
-                if ($value === null || $value < 0) {
-                    continue;
-                }
-
-                $parts[] = sprintf('%s %s/year', number_format($value, 2), $code);
+            // 0.00 shows up as frequently as -1.00 as this schema's "not sold"
+            // placeholder for the renew/transfer cycles, so both are treated
+            // as absent rather than as a real, free price.
+            if ($value === null || $value <= 0) {
+                continue;
             }
 
-            if ($parts !== []) {
-                $lines[] = $label . ': ' . implode(', ', $parts);
-            }
+            $lines[] = sprintf('%s: %s %s/year', $label, number_format($value, 2), $currencyCode);
         }
 
         return count($lines) > 1 ? implode("\n", $lines) : '';
     }
 
     /**
-     * @return array<int, array<string, array<int, float>>> keyed [relid][type][currency] => 1-year price
+     * @return array<int, array<string, float>> keyed [relid][type] => 1-year price, one currency only
      */
-    private function priceMap(): array
+    private function priceMap(int $currencyId): array
     {
         $rows = $this->whmcs->select(
-            "SELECT type, currency, relid, msetupfee
+            'SELECT type, relid, msetupfee
                FROM tblpricing
-              WHERE type IN ('domainregister', 'domainrenew', 'domaintransfer')"
+              WHERE currency = :currency
+                AND type IN (\'domainregister\', \'domainrenew\', \'domaintransfer\')',
+            ['currency' => $currencyId]
         );
 
         $map = [];
 
         foreach ($rows as $row) {
-            $relid    = (int) ($row['relid'] ?? 0);
-            $type     = (string) ($row['type'] ?? '');
-            $currency = (int) ($row['currency'] ?? 0);
+            $relid = (int) ($row['relid'] ?? 0);
+            $type  = (string) ($row['type'] ?? '');
 
-            if ($relid <= 0 || $type === '' || $currency <= 0) {
+            if ($relid <= 0 || $type === '') {
                 continue;
             }
 
-            $map[$relid][$type][$currency] = (float) ($row['msetupfee'] ?? -1);
+            $map[$relid][$type] = (float) ($row['msetupfee'] ?? -1);
         }
 
         return $map;
     }
 
     /**
-     * @return array<int, string> currency id => code (e.g. 1 => 'BDT')
+     * Resolve the configured currency code to its WHMCS `tblcurrencies.id`.
+     * Looked up by code rather than hardcoding an id — currency ids are
+     * assigned in whatever order they were added in WHMCS, not guaranteed
+     * portable across installs.
      */
-    private function currencyCodes(): array
+    private function resolveCurrencyId(): ?int
     {
-        $rows = $this->whmcs->select('SELECT id, code FROM tblcurrencies');
+        $code = strtoupper(trim((string) Config::get('knowledge.whmcs.currency_code', 'BDT')));
 
-        $codes = [];
-
-        foreach ($rows as $row) {
-            $id = (int) ($row['id'] ?? 0);
-
-            if ($id > 0) {
-                $codes[$id] = (string) ($row['code'] ?? '');
-            }
+        if ($code === '') {
+            return null;
         }
 
-        return $codes;
+        $row = $this->whmcs->selectOne(
+            'SELECT id FROM tblcurrencies WHERE UPPER(code) = :code LIMIT 1',
+            ['code' => $code]
+        );
+
+        return $row === null ? null : (int) $row['id'];
     }
 }
