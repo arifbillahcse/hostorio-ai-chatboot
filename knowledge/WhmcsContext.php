@@ -67,11 +67,11 @@ class WhmcsContext
             }
 
             return [
-                'client'          => $client,
-                'services'        => $this->services($customerId),
-                'domains'         => $this->domains($customerId),
-                'recent_tickets'  => $this->recentTickets($customerId),
-                'unpaid_invoices' => $this->unpaidInvoices($customerId),
+                'client'         => $client,
+                'services'       => $this->services($customerId),
+                'domains'        => $this->domains($customerId),
+                'recent_tickets' => $this->recentTickets($customerId),
+                'invoices'       => $this->recentInvoices($customerId),
             ];
         } catch (Throwable $e) {
             // Account context is an enhancement. Losing it should degrade the
@@ -208,23 +208,26 @@ class WhmcsContext
     }
 
     /**
-     * Outstanding invoices.
+     * Recent invoices, any status.
      *
-     * Directly actionable: a suspended service usually has an unpaid invoice
-     * behind it, and knowing that turns "your site is down" into "your site is
-     * down because invoice #123 is overdue".
+     * Not filtered to unpaid: a customer asking "what did I pay last month" or
+     * "was my refund processed" is as common as one asking about something
+     * overdue, and excluding paid/refunded rows made both of those unanswerable
+     * even though the data was one query away. The `overdue` flag still singles
+     * out the case that is most often the actual cause of a problem — a
+     * suspended service usually has an unpaid, overdue invoice behind it.
      *
      * @return array<int, array<string, mixed>>
      */
-    private function unpaidInvoices(int $customerId): array
+    private function recentInvoices(int $customerId): array
     {
         $rows = $this->whmcs->select(
             sprintf(
-                "SELECT id, invoicenum, date, duedate, total, status
+                'SELECT id, invoicenum, date, duedate, total, status
                    FROM tblinvoices
-                  WHERE userid = :id AND status = 'Unpaid'
-                  ORDER BY duedate ASC
-                  LIMIT %d",
+                  WHERE userid = :id
+                  ORDER BY date DESC
+                  LIMIT %d',
                 self::MAX_INVOICES
             ),
             ['id' => $customerId]
@@ -234,7 +237,9 @@ class WhmcsContext
             'number'  => (string) ($r['invoicenum'] !== '' ? $r['invoicenum'] : $r['id']),
             'total'   => (float) ($r['total'] ?? 0),
             'due'     => (string) ($r['duedate'] ?? ''),
-            'overdue' => ((string) ($r['duedate'] ?? '')) !== ''
+            'status'  => (string) ($r['status'] ?? ''),
+            'overdue' => (string) ($r['status'] ?? '') === 'Unpaid'
+                && ((string) ($r['duedate'] ?? '')) !== ''
                 && strtotime((string) $r['duedate']) < time(),
         ], $rows);
     }

@@ -130,7 +130,7 @@ final class ContextBuilder
             $lines,
             $this->servicesLines($data['services'] ?? []),
             $this->domainsLines($data['domains'] ?? []),
-            $this->invoicesLines($data['unpaid_invoices'] ?? []),
+            $this->invoicesLines($data['invoices'] ?? []),
             $this->ticketsLines($data['recent_tickets'] ?? [])
         );
 
@@ -207,9 +207,10 @@ final class ContextBuilder
     }
 
     /**
-     * Unpaid invoices are called out explicitly because they are so often the
-     * actual cause of the question — a suspended service usually has an overdue
-     * invoice behind it.
+     * Recent invoices, any status — paid and refunded included, not just
+     * unpaid. An overdue invoice is still singled out explicitly because it is
+     * so often the actual cause of the question: a suspended service usually
+     * has one behind it.
      *
      * @param array<int, array<string, mixed>> $invoices
      * @return array<int, string>
@@ -221,20 +222,25 @@ final class ContextBuilder
         }
 
         if ($invoices === []) {
-            return ['', 'Billing: no unpaid invoices.'];
+            return ['', 'Billing: no invoices on file.'];
         }
 
         $limit = max(1, (int) Config::get('context.limits.invoices', 3));
-        $lines = ['', 'UNPAID INVOICES:'];
+        $lines = ['', 'Recent invoices:'];
 
         foreach (array_slice($invoices, 0, $limit) as $invoice) {
             $lines[] = sprintf(
-                '- Invoice %s, %.2f, due %s%s',
+                '- Invoice %s, %.2f, due %s, status: %s%s',
                 $this->neutralize((string) ($invoice['number'] ?? '')),
                 (float) ($invoice['total'] ?? 0),
                 $this->neutralize((string) ($invoice['due'] ?? '')),
+                $this->neutralize((string) ($invoice['status'] ?? 'unknown')),
                 ($invoice['overdue'] ?? false) ? ' (OVERDUE)' : ''
             );
+        }
+
+        if (count($invoices) > $limit) {
+            $lines[] = sprintf('- (and %d more)', count($invoices) - $limit);
         }
 
         return $lines;
