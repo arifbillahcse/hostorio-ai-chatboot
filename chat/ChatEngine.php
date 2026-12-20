@@ -11,6 +11,7 @@ use Hostorio\Context\CustomerIdentity;
 use Hostorio\Core\Config;
 use Hostorio\Core\CostGuard;
 use Hostorio\Core\Logger;
+use Hostorio\Core\Mailer;
 use Hostorio\Llm\Classification;
 use Hostorio\Llm\LlmException;
 use Hostorio\Llm\LlmRequest;
@@ -144,6 +145,10 @@ final class ChatEngine
                     } catch (Throwable $e) {
                         Logger::error('Storing visitor metadata failed', ['error' => $e->getMessage()]);
                     }
+                }
+
+                if (!$conversation['resumed']) {
+                    $this->notifyNewConversation($publicId, $message);
                 }
 
                 if ($conversation['resumed']) {
@@ -429,6 +434,41 @@ final class ChatEngine
             // The customer already has their answer; losing the transcript is
             // not worth turning a good reply into an error.
             Logger::error('Could not persist conversation turn', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Ping the team the moment a brand-new conversation starts — separate
+     * from, and off by default unlike, the "Talk to a human" escalation
+     * email. Best-effort: a mail failure here must never turn a perfectly
+     * good first answer into an error for the customer.
+     */
+    private function notifyNewConversation(?string $publicId, string $message): void
+    {
+        if ($publicId === null || !Config::get('notifications.notify_new_conversation', false)) {
+            return;
+        }
+
+        $to = trim((string) Config::get('notifications.escalation_email', ''));
+
+        if ($to === '') {
+            return;
+        }
+
+        try {
+            $adminUrl = rtrim((string) Config::get('app.url', ''), '/') . '/admin/conversations?id=' . $publicId;
+            $who      = trim($this->visitorName . ($this->visitorEmail !== '' ? " ({$this->visitorEmail})" : ''));
+
+            Mailer::send(
+                $to,
+                'New chat conversation started — ' . Config::get('app.name', 'Hostorio AI Chatbot'),
+                "A new conversation just started in the chat widget"
+                . ($who !== '' ? " with {$who}" : '') . ".\n\n"
+                . "Their first message:\n{$message}\n\n"
+                . "View the conversation: {$adminUrl}"
+            );
+        } catch (Throwable $e) {
+            Logger::error('New-conversation notification failed', ['error' => $e->getMessage()]);
         }
     }
 

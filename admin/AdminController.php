@@ -830,6 +830,7 @@ final class AdminController
         foreach ([
             'chat.tools.enabled', 'chat.tools.enable_actions', 'widget.typewriter',
             'widget.branding', 'widget.show_sources', 'widget.humanHandoff',
+            'notifications.notify_new_conversation',
         ] as $flag) {
             $field = str_replace('.', '__', $flag);
             $store->set($flag, $request->input($field) !== null);

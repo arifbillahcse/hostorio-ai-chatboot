@@ -83,6 +83,7 @@ final class SettingsStore
 
         // Human agent handoff
         'notifications.escalation_email',
+        'notifications.notify_new_conversation',
 
         // Context budget
         'context.max_tokens',

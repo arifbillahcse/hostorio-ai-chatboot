@@ -17,6 +17,14 @@ return [
     'escalation_email' => Env::get('ESCALATION_NOTIFY_EMAIL', ''),
 
     /*
+     * Whether to also email `escalation_email` the moment any brand-new
+     * conversation starts (not just an explicit "Talk to a human"). Off by
+     * default — on a busy site this is one email per visitor, not per
+     * question that needs attention.
+     */
+    'notify_new_conversation' => Env::bool('NOTIFY_NEW_CONVERSATION', false),
+
+    /*
      * From: address/name for anything core/Mailer.php sends. The default
      * domain is parsed out of APP_URL rather than needing its own setting —
      * every install already has that set.

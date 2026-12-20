@@ -269,6 +269,17 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
                 there; the assistant stops answering that thread automatically once you do.
             </div>
         </div>
+        <div class="field">
+            <label style="font-weight:400;font-size:14px">
+                <input type="checkbox" name="<?= $e($field('notifications.notify_new_conversation')) ?>" value="1"
+                    <?= $get('notifications.notify_new_conversation') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                Also email me whenever any new conversation starts
+            </label>
+            <div class="hint">
+                One email per visitor, not just when they ask for a human — sent to the address above.
+                Off by default; on a busy site this can mean a lot of email.
+            </div>
+        </div>
     </div>
 
     <div class="actions">
