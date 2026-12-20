@@ -191,7 +191,7 @@ final class ContextBuilder
             return [];
         }
 
-        $limit = max(1, (int) Config::get('context.limits.services', 8));
+        $limit = max(1, (int) Config::get('context.limits.domains', 8));
         $lines = ['', 'Domains:'];
 
         foreach (array_slice($domains, 0, $limit) as $domain) {
@@ -201,6 +201,10 @@ final class ContextBuilder
                 $this->neutralize((string) ($domain['status'] ?? '')),
                 $this->neutralize((string) ($domain['expires'] ?? 'unknown'))
             );
+        }
+
+        if (count($domains) > $limit) {
+            $lines[] = sprintf('- (and %d more)', count($domains) - $limit);
         }
 
         return $lines;

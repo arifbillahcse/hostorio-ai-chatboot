@@ -38,6 +38,7 @@ return [
         'chunks_per_document' => 2,   // stops one long article filling the block
         'manual_notes'     => 4,
         'services'         => 8,
+        'domains'          => 8,
         'tickets'          => 3,
         'invoices'         => 3,
         'chunk_chars'      => 1500,   // hard cap on any single retrieved passage

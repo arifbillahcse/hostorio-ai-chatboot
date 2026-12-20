@@ -27,6 +27,7 @@ class WhmcsContext
 {
     /** Cap on rows pulled per section, to bound prompt size and query cost. */
     private const MAX_SERVICES = 20;
+    private const MAX_DOMAINS  = 20;
     private const MAX_TICKETS  = 5;
     private const MAX_INVOICES = 5;
 
@@ -154,19 +155,23 @@ class WhmcsContext
     }
 
     /**
+     * Registered domains, any status — same reasoning as services(): a
+     * cancelled or expired registration is still something a customer asks
+     * about, so only the internal 'Fraud' flag is excluded.
+     *
      * @return array<int, array<string, mixed>>
      */
     private function domains(int $customerId): array
     {
         $rows = $this->whmcs->select(
             sprintf(
-                'SELECT id, domain, status, registrar, expirydate, nextduedate
+                "SELECT id, domain, status, registrar, expirydate, nextduedate
                    FROM tbldomains
-                  WHERE userid = :id AND status NOT IN (%s)
+                  WHERE userid = :id
+                    AND status != 'Fraud'
                   ORDER BY expirydate ASC
-                  LIMIT %d',
-                "'Cancelled', 'Fraud'",
-                self::MAX_SERVICES
+                  LIMIT %d",
+                self::MAX_DOMAINS
             ),
             ['id' => $customerId]
         );
