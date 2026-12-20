@@ -114,8 +114,13 @@ class WhmcsContext
     }
 
     /**
-     * Active hosting services. Cancelled ones are excluded — they are a source
-     * of confusing answers about products the customer no longer has.
+     * Hosting services, any status — suspended and cancelled included, not
+     * just active. "Why is my service suspended" is one of the single most
+     * common things a customer asks about, and a cancelled service is still
+     * something they might ask about ("did I ever cancel that plan"); hiding
+     * either made those unanswerable even though the status is right there in
+     * the row. Only 'Fraud' is excluded, since that is an internal flag, not
+     * something the assistant should ever be discussing with the customer.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -123,16 +128,15 @@ class WhmcsContext
     {
         $rows = $this->whmcs->select(
             sprintf(
-                'SELECT h.id, h.domain, h.domainstatus, h.regdate, h.nextduedate,
+                "SELECT h.id, h.domain, h.domainstatus, h.regdate, h.nextduedate,
                         h.dedicatedip, h.username, p.name AS product_name, s.name AS server_name
                    FROM tblhosting h
                    LEFT JOIN tblproducts p ON p.id = h.packageid
                    LEFT JOIN tblservers  s ON s.id = h.server
                   WHERE h.userid = :id
-                    AND h.domainstatus NOT IN (%s)
+                    AND h.domainstatus != 'Fraud'
                   ORDER BY h.regdate DESC
-                  LIMIT %d',
-                "'Cancelled', 'Fraud'",
+                  LIMIT %d",
                 self::MAX_SERVICES
             ),
             ['id' => $customerId]

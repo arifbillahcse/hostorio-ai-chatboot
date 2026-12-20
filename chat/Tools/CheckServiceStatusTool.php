@@ -66,7 +66,7 @@ final class CheckServiceStatusTool implements ToolHandlerInterface
             // and reveals nothing they could not already see in their portal.
             return ToolResult::denied(
                 $resolved['owned'] === []
-                    ? 'This customer has no active hosting services.'
+                    ? 'This customer has no hosting services on file.'
                     : sprintf(
                         'No service matching "%s" belongs to this customer. Their services are: %s. '
                         . 'Ask which one they mean.',

@@ -89,6 +89,14 @@ final class ResetPasswordTool implements ToolHandlerInterface
             ));
         }
 
+        if (!$this->lookup->isActionable($service)) {
+            return ToolResult::denied(sprintf(
+                '%s is %s, not active, so there is no live control panel to reset a password on.',
+                (string) ($service['domain'] ?? $domain),
+                strtolower((string) ($service['status'] ?? 'inactive'))
+            ));
+        }
+
         // Only an explicit boolean true counts. A model that emits the string
         // "false" or omits the field must not be read as consent.
         if (($arguments['confirmed'] ?? false) !== true) {

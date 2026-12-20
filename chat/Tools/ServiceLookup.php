@@ -54,6 +54,22 @@ final class ServiceLookup
     }
 
     /**
+     * Whether a resolved service is in a state a destructive tool may act on.
+     *
+     * forCustomer()'s service list now includes suspended and cancelled
+     * services too, so a read-only lookup can discuss them — but there is
+     * nothing live to restart or reset credentials on for one that isn't
+     * Active, so RestartServiceTool/ResetPasswordTool check this before
+     * doing anything.
+     *
+     * @param array<string, mixed> $service
+     */
+    public function isActionable(array $service): bool
+    {
+        return strcasecmp((string) ($service['status'] ?? ''), 'Active') === 0;
+    }
+
+    /**
      * Compare domains the way a person would: case-insensitively, ignoring a
      * scheme, a `www.` prefix, a path, and a trailing dot.
      */

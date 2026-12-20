@@ -157,7 +157,7 @@ final class ContextBuilder
         }
 
         $limit = max(1, (int) Config::get('context.limits.services', 8));
-        $lines = ['', 'Active services:'];
+        $lines = ['', 'Services:'];
 
         foreach (array_slice($services, 0, $limit) as $service) {
             $line = sprintf(

@@ -97,6 +97,14 @@ final class RestartServiceTool implements ToolHandlerInterface
             ));
         }
 
+        if (!$this->lookup->isActionable($service)) {
+            return ToolResult::denied(sprintf(
+                '%s is %s, not active, so there is nothing running to restart.',
+                (string) ($service['domain'] ?? $domain),
+                strtolower((string) ($service['status'] ?? 'inactive'))
+            ));
+        }
+
         if (($arguments['confirmed'] ?? false) !== true) {
             return ToolResult::needsConfirmation(sprintf(
                 'Not done yet — confirmation required. Ask the customer to confirm they want the '
