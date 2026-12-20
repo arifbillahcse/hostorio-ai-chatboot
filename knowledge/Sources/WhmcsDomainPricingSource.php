@@ -35,10 +35,18 @@ use Hostorio\Knowledge\TextNormalizer;
 final class WhmcsDomainPricingSource
 {
     private const TYPES = [
-        'domainregister' => 'Register',
-        'domainrenew'    => 'Renew',
-        'domaintransfer' => 'Transfer',
+        'domainregister' => 'Register price',
+        'domainrenew'    => 'Renew price',
+        'domaintransfer' => 'Transfer price',
     ];
+
+    /**
+     * Above WordPress/Laravel content (priority 0): a direct, factual price
+     * lookup should win a ranking tie against marketing copy that merely
+     * mentions the same TLD in passing (e.g. a hosting plan's "free .shop
+     * domain" bonus line), not lose to it just for being indexed later.
+     */
+    private const PRIORITY = 10;
 
     public function __construct(
         private readonly WhmcsDatabase $whmcs,
@@ -106,7 +114,7 @@ final class WhmcsDomainPricingSource
                 title: $extension . ' domain pricing',
                 body: $body,
                 url: $pageUrl !== '' ? $pageUrl : null,
-                priority: 0,
+                priority: self::PRIORITY,
             );
         }
 
