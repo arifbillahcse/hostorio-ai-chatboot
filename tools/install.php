@@ -63,9 +63,27 @@ foreach ($schemaFiles as $name) {
 
     // Split on semicolons at end of line — sufficient for these schemas, which
     // contain no stored routines or semicolons inside string literals.
+    //
+    // A chunk is only dropped when EVERY line in it is blank or a `--`
+    // comment. Checking just the first line (as this used to) silently
+    // discarded a chunk whose real statement was preceded by its own
+    // explanatory comment block — exactly how phase7.sql onward is written —
+    // which let install.php report success while the statement never ran.
+    $isCommentOnly = static function (string $statement): bool {
+        foreach (preg_split('/\r\n|\r|\n/', $statement) ?: [] as $line) {
+            $line = trim($line);
+
+            if ($line !== '' && !str_starts_with($line, '--')) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
     $statements = array_filter(
         array_map('trim', preg_split('/;\s*[\r\n]+/', $sql) ?: []),
-        static fn (string $s): bool => $s !== '' && !str_starts_with($s, '--')
+        static fn (string $s): bool => $s !== '' && !$isCommentOnly($s)
     );
 
     foreach ($statements as $statement) {
