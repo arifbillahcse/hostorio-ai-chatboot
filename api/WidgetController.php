@@ -22,6 +22,7 @@ final class WidgetController
     private const PUBLIC_KEYS = [
         'title', 'subtitle', 'welcome', 'placeholder', 'launcherLabel',
         'accent', 'accentText', 'position', 'suggestions', 'typewriter', 'branding',
+        'humanHandoff',
     ];
 
     public function config(Request $request): Response

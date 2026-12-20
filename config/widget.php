@@ -62,4 +62,11 @@ return [
      * from the API response before it reaches the browser.
      */
     'show_sources' => Env::bool('WIDGET_SHOW_SOURCES', true),
+
+    /*
+     * Shows a "Talk to a human" link in the widget. Clicking it flags the
+     * conversation in Admin > Conversations and (if configured) emails
+     * whoever should know — see config/notifications.php.
+     */
+    'humanHandoff' => Env::bool('WIDGET_HUMAN_HANDOFF', true),
 ];

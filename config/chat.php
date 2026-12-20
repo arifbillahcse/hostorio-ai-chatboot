@@ -20,6 +20,15 @@ return [
      */
     'history_turns' => Env::int('CHAT_HISTORY_TURNS', 10),
 
+    /*
+     * Shown instead of an AI answer once a human agent has taken a
+     * conversation over (see admin Conversations > Reply as agent).
+     */
+    'human_handoff_message' => Env::get(
+        'CHAT_HUMAN_HANDOFF_MESSAGE',
+        "Thanks — I've passed this along to our support team and they'll reply here shortly."
+    ),
+
     'tools' => [
         /* Master switch. Tools are never offered to unverified visitors. */
         'enabled' => Env::bool('CHAT_TOOLS_ENABLED', true),

@@ -245,6 +245,30 @@ $isOverridden = static fn (string $path): bool => array_key_exists($path, $overr
                 Show “Sources” citations under an answer
             </label>
         </div>
+
+        <div class="field">
+            <label style="font-weight:400;font-size:14px">
+                <input type="checkbox" name="<?= $e($field('widget.humanHandoff')) ?>" value="1"
+                    <?= $get('widget.humanHandoff') ? 'checked' : '' ?> style="width:auto;margin-right:6px">
+                Show a “Talk to a human” link in the widget
+            </label>
+        </div>
+    </div>
+
+    <h2>Human agent handoff</h2>
+    <div class="card">
+        <div class="field">
+            <label for="<?= $e($field('notifications.escalation_email')) ?>">Notify this email</label>
+            <input type="email" id="<?= $e($field('notifications.escalation_email')) ?>"
+                   name="<?= $e($field('notifications.escalation_email')) ?>"
+                   value="<?= $e((string) $get('notifications.escalation_email')) ?>"
+                   placeholder="support@yourcompany.com">
+            <div class="hint">
+                Sent once per escalation when a customer taps “Talk to a human” — not repeated while
+                they wait. Leave blank to rely on checking Admin → Conversations instead. Reply from
+                there; the assistant stops answering that thread automatically once you do.
+            </div>
+        </div>
     </div>
 
     <div class="actions">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hostorio\Admin;
 
+use Hostorio\Chat\ConversationStore;
 use Hostorio\Core\Config;
 use Hostorio\Core\CostGuard;
 use Hostorio\Core\Logger;
@@ -579,11 +580,63 @@ final class AdminController
         $action = (string) $request->input('action', '');
 
         return match ($page) {
-            'knowledge' => $this->knowledgeAction($request, $action),
-            'routing'   => $this->routingAction($request),
-            'settings'  => $this->settingsAction($request, $action),
-            default     => Response::redirect(View::basePath()),
+            'knowledge'     => $this->knowledgeAction($request, $action),
+            'routing'       => $this->routingAction($request),
+            'settings'      => $this->settingsAction($request, $action),
+            'conversations' => $this->conversationsAction($request, $action),
+            default         => Response::redirect(View::basePath()),
         };
+    }
+
+    /**
+     * Reply as a human agent, or hand a conversation back to the AI.
+     *
+     * A reply always implies taking the conversation over — there is no
+     * separate "claim this conversation" step, since with a single shared
+     * admin login (see this class's docblock) there is no one else who could
+     * be mid-reply to race against.
+     */
+    private function conversationsAction(Request $request, string $action): Response
+    {
+        $publicId = Security::sanitizeIdentifier((string) $request->input('id', ''));
+        $redirect = View::basePath() . '/conversations' . ($publicId !== '' ? '?id=' . urlencode($publicId) : '');
+
+        if ($publicId === '') {
+            return Response::redirect($redirect);
+        }
+
+        $metrics = new Metrics();
+        $conversation = $metrics->conversation($publicId);
+
+        if ($conversation === null) {
+            $this->flash('That conversation does not exist.');
+
+            return Response::redirect($redirect);
+        }
+
+        $conversationId = (int) $conversation['id'];
+        $store = new ConversationStore();
+
+        switch ($action) {
+            case 'agent-reply':
+                $message = trim((string) $request->input('message', ''));
+
+                if ($message === '') {
+                    break;
+                }
+
+                $store->takeOver($conversationId);
+                $store->addMessage($conversationId, 'agent', $message);
+                $this->flash('Reply sent. The assistant will not answer this conversation automatically anymore.');
+                break;
+
+            case 'agent-release':
+                $store->release($conversationId);
+                $this->flash('Handed this conversation back to the assistant.');
+                break;
+        }
+
+        return Response::redirect($redirect);
     }
 
     private function knowledgeAction(Request $request, string $action): Response
@@ -774,7 +827,10 @@ final class AdminController
 
         // Checkboxes are absent from the body when unticked, so they are read
         // explicitly rather than through the loop above.
-        foreach (['chat.tools.enabled', 'chat.tools.enable_actions', 'widget.typewriter', 'widget.branding', 'widget.show_sources'] as $flag) {
+        foreach ([
+            'chat.tools.enabled', 'chat.tools.enable_actions', 'widget.typewriter',
+            'widget.branding', 'widget.show_sources', 'widget.humanHandoff',
+        ] as $flag) {
             $field = str_replace('.', '__', $flag);
             $store->set($flag, $request->input($field) !== null);
         }

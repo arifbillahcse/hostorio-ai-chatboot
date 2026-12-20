@@ -225,7 +225,8 @@ final class Metrics
         return $this->many(
             sprintf(
                 'SELECT c.id, c.public_id, c.customer_id, c.title, c.message_count,
-                        c.total_cost_usd, c.created_at, c.updated_at, c.metadata
+                        c.total_cost_usd, c.created_at, c.updated_at, c.metadata,
+                        c.needs_human, c.human_takeover
                    FROM `%s` c
                    %s
                   ORDER BY c.updated_at DESC

@@ -157,6 +157,33 @@ final class ChatEngine
             }
         }
 
+        /*
+         * An agent has taken this thread over. Generating an AI answer on
+         * top of theirs would mean two replies arriving for one question —
+         * worse than the customer just waiting — so the model is never
+         * called at all; only the question is stored, for the agent to see.
+         */
+        if ($conversationId !== null && $this->conversations->isHumanHandled($conversationId)) {
+            $reply = new ChatReply(
+                text: (string) Config::get(
+                    'chat.human_handoff_message',
+                    "Thanks — I've passed this along to our support team and they'll reply here shortly."
+                ),
+                conversationId: $publicId,
+                provider: 'human',
+                model: 'handoff',
+                queryType: 'human_handoff',
+                costUsd: 0.0,
+                inputTokens: 0,
+                outputTokens: 0,
+                contextTokens: 0,
+            );
+
+            $this->persist($conversationId, $message, $reply, 0);
+
+            return $reply;
+        }
+
         $context = $this->contextBuilder->build($message, $identity);
 
         $toolDefinitions = $this->tools->definitionsFor($identity);

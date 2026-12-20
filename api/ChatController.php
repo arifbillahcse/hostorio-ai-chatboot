@@ -9,6 +9,7 @@ use Hostorio\Chat\ConversationStore;
 use Hostorio\Context\CustomerIdentity;
 use Hostorio\Core\Config;
 use Hostorio\Core\Logger;
+use Hostorio\Core\Mailer;
 use Hostorio\Core\RateLimiter;
 use Hostorio\Core\Request;
 use Hostorio\Core\Response;
@@ -154,6 +155,67 @@ final class ChatController
         }
 
         return Response::ok(['messages' => $messages]);
+    }
+
+    /**
+     * "Talk to a human" from the widget. Flags the conversation and, the
+     * first time this happens for it, emails whoever is configured to
+     * receive escalations — deliberately not re-sent on every subsequent
+     * message while the customer waits, which would just spam that inbox.
+     *
+     * Not rate limited for the same reason history() is not: a cheap flag
+     * flip and an email, not a paid generation.
+     */
+    public function escalate(Request $request): Response
+    {
+        $conversationId = Security::sanitizeIdentifier((string) $request->input('conversation_id', ''));
+
+        if ($conversationId === '') {
+            return Response::error('The `conversation_id` field is required.', 422, 'invalid_input');
+        }
+
+        $store = $this->conversationStore();
+
+        if ($store === null) {
+            return Response::error('This is unavailable right now. Please try again shortly.', 503, 'unavailable');
+        }
+
+        $identity = CustomerIdentity::fromRequest($request);
+        $isNew = $store->escalate($conversationId, $identity, ConversationStore::clientKey($request->ip));
+
+        if ($isNew === null) {
+            return Response::error('Conversation not found.', 404, 'not_found');
+        }
+
+        if ($isNew) {
+            $this->notifyEscalation($conversationId);
+        }
+
+        return Response::ok(['escalated' => true]);
+    }
+
+    private function notifyEscalation(string $conversationId): void
+    {
+        $to = trim((string) Config::get('notifications.escalation_email', ''));
+
+        if ($to === '') {
+            return;
+        }
+
+        $adminUrl = rtrim((string) Config::get('app.url', ''), '/') . '/admin/conversations?id=' . $conversationId;
+
+        $sent = Mailer::send(
+            $to,
+            'A customer is asking for a human — ' . Config::get('app.name', 'Hostorio AI Chatbot'),
+            "A customer in the chat widget has asked to talk to a human.\n\n"
+            . "Open the conversation: {$adminUrl}\n\n"
+            . "Reply to it from Admin > Conversations — the assistant will stop answering "
+            . "that thread automatically as soon as you send a reply."
+        );
+
+        if (!$sent) {
+            Logger::warning('Escalation email was not sent', ['conversation_id' => $conversationId]);
+        }
     }
 
     /**

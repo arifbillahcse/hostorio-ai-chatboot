@@ -319,6 +319,82 @@ class ConversationStore
     }
 
     /**
+     * Flag a conversation as needing a human, if the caller owns it.
+     *
+     * @return bool|null null when the conversation does not exist or this
+     *         caller does not own it; otherwise true when this is a fresh
+     *         escalation worth notifying someone about, false when it was
+     *         already flagged (or already taken over by an agent).
+     */
+    public function escalate(string $publicId, CustomerIdentity $identity, string $clientKey): ?bool
+    {
+        $row = $this->findOwned($publicId, $identity, $clientKey);
+
+        if ($row === null) {
+            return null;
+        }
+
+        $conversationId = (int) $row['id'];
+        $alreadyFlagged = (int) ($row['needs_human'] ?? 0) === 1 || (int) ($row['human_takeover'] ?? 0) === 1;
+
+        $this->db->execute(
+            sprintf(
+                'UPDATE `%s` SET needs_human = 1, escalated_at = :now WHERE id = :id',
+                $this->db->table('conversations')
+            ),
+            ['now' => gmdate('Y-m-d H:i:s'), 'id' => $conversationId]
+        );
+
+        return !$alreadyFlagged;
+    }
+
+    /**
+     * Whether an agent has taken this conversation over. While true,
+     * ChatEngine must not generate an AI answer for it at all.
+     */
+    public function isHumanHandled(int $conversationId): bool
+    {
+        $row = $this->db->selectOne(
+            sprintf('SELECT human_takeover FROM `%s` WHERE id = :id', $this->db->table('conversations')),
+            ['id' => $conversationId]
+        );
+
+        return $row !== null && (int) $row['human_takeover'] === 1;
+    }
+
+    /**
+     * Mark a conversation as being handled by a human agent from now on.
+     *
+     * Called the moment an agent sends their first reply from the admin
+     * panel — not on escalation alone, so the AI keeps helping while the
+     * customer is only waiting for someone to pick the thread up.
+     */
+    public function takeOver(int $conversationId): void
+    {
+        $this->db->execute(
+            sprintf(
+                'UPDATE `%s` SET human_takeover = 1, needs_human = 0 WHERE id = :id',
+                $this->db->table('conversations')
+            ),
+            ['id' => $conversationId]
+        );
+    }
+
+    /**
+     * Hand a conversation back to the AI.
+     */
+    public function release(int $conversationId): void
+    {
+        $this->db->execute(
+            sprintf(
+                'UPDATE `%s` SET human_takeover = 0, needs_human = 0 WHERE id = :id',
+                $this->db->table('conversations')
+            ),
+            ['id' => $conversationId]
+        );
+    }
+
+    /**
      * Stable pseudonymous key for an anonymous visitor.
      *
      * Hashed with APP_KEY so the conversations table does not become a log of

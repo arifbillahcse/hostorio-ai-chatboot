@@ -79,6 +79,10 @@ final class SettingsStore
         'widget.typewriter',
         'widget.branding',
         'widget.show_sources',
+        'widget.humanHandoff',
+
+        // Human agent handoff
+        'notifications.escalation_email',
 
         // Context budget
         'context.max_tokens',

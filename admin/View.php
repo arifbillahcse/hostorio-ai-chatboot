@@ -220,6 +220,7 @@ button.btn.danger:hover{background:#b91c1c}
 overflow-wrap:anywhere}
 .bubble.user{background:#2563eb;color:#fff;margin-left:auto;border-bottom-right-radius:4px}
 .bubble.assistant,.bubble.bot{background:#fff;border:1px solid #e5e7eb;border-bottom-left-radius:4px}
+.bubble.agent{background:#166534;color:#fff;margin-left:auto;border-bottom-right-radius:4px}
 .meta{font-size:12px;color:#6b7280;margin:-6px 0 12px}
 .bar{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:6px}
 .bar span{display:block;height:100%;background:#2563eb}

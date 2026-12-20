@@ -85,7 +85,8 @@
         position: 'bottom-right',
         suggestions: [],
         typewriter: true,
-        branding: false
+        branding: false,
+        humanHandoff: true
     };
 
     var STORAGE_KEY = 'hoai_conversation_id';
@@ -93,6 +94,7 @@
     var STORAGE_KEY_FORM = 'hoai_form_data';
     var STORAGE_KEY_TOKEN = 'hoai_identity_token';
     var STORAGE_KEY_LOG = 'hoai_chat_log';
+    var STORAGE_KEY_HANDOFF = 'hoai_handoff_active';
     var LOCAL_LOG_LIMIT = 100;
     var conversationId = null;
     var formData = null;
@@ -345,9 +347,17 @@
             '.msg.user { justify-content: flex-end; }',
             '.msg.user .bubble { background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 4px; }',
             '.msg.bot .bubble { background: #fff; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }',
+            '.msg.agent .bubble { background: #166534; color: #fff; border-bottom-left-radius: 4px; }',
             '.msg.error .bubble { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }',
             '.bubble a { color: inherit; text-decoration: underline; }',
             '.msg.bot .bubble a { color: #1d4ed8; }',
+            '.agent-label { font-size: 11px; color: #166534; font-weight: 600; margin-bottom: 2px; }',
+            '.handoff { text-align: center; padding: 2px 0 8px; }',
+            '.handoff button {',
+            '  background: none; border: none; color: #6b7280; font-size: 12px;',
+            '  text-decoration: underline; cursor: pointer; padding: 4px;',
+            '}',
+            '.handoff button:disabled { cursor: default; text-decoration: none; opacity: .7; }',
             '.bubble ul { margin: 6px 0; padding-left: 20px; }',
             '.sources { margin-top: 8px; font-size: 12px; color: #6b7280; }',
             '.sources strong { display: block; margin-bottom: 2px; font-weight: 600; }',
@@ -542,9 +552,19 @@
         var row = document.createElement('div');
         row.className = 'msg ' + role;
 
+        var wrap = document.createElement('div');
+
+        if (role === 'agent') {
+            var label = document.createElement('div');
+            label.className = 'agent-label';
+            label.textContent = 'Support team';
+            wrap.appendChild(label);
+        }
+
         var bubble = document.createElement('div');
         bubble.className = 'bubble';
-        row.appendChild(bubble);
+        wrap.appendChild(bubble);
+        row.appendChild(wrap);
 
         log.appendChild(row);
         hasMessages = true;
@@ -807,6 +827,7 @@
         launcher.setAttribute('aria-expanded', 'true');
         launcher.style.display = 'none';
         rememberOpenState(true);
+        startHandoffPolling();
 
         if (!formSubmitted) {
             showForm();
@@ -828,6 +849,7 @@
         launcher.style.display = '';
         rememberOpenState(false);
         launcher.focus();
+        stopHandoffPolling();
     }
 
     function autoGrow() {
@@ -1114,6 +1136,21 @@
         composer.appendChild(form);
         composer.appendChild(statusLine);
 
+        if (config.humanHandoff && !handoffActive()) {
+            var handoffWrap = document.createElement('div');
+            handoffWrap.className = 'handoff';
+
+            var handoffButton = document.createElement('button');
+            handoffButton.type = 'button';
+            handoffButton.textContent = 'Talk to a human';
+            handoffButton.addEventListener('click', function () {
+                requestHuman(handoffButton);
+            });
+
+            handoffWrap.appendChild(handoffButton);
+            composer.appendChild(handoffWrap);
+        }
+
         if (config.branding) {
             var branding = document.createElement('div');
             branding.className = 'branding';
@@ -1286,10 +1323,18 @@
         }
 
         messageLog.forEach(function (message) {
-            addMessage(message.role === 'user' ? 'user' : 'bot', String(message.content || ''), {
+            addMessage(bubbleRole(message.role), String(message.content || ''), {
                 sources: message.sources
             });
         });
+    }
+
+    /** Map a stored/returned message role to the CSS class addMessage() uses. */
+    function bubbleRole(role) {
+        if (role === 'user' || role === 'agent') {
+            return role;
+        }
+        return 'bot';
     }
 
     /**
@@ -1322,7 +1367,7 @@
                 }
 
                 body.messages.forEach(function (message) {
-                    var role = message.role === 'user' ? 'user' : 'bot';
+                    var role = bubbleRole(message.role);
                     var content = String(message.content || '');
                     addMessage(role, content);
                     recordMessage(role, content);
@@ -1332,6 +1377,122 @@
                 // Unreachable or the conversation no longer exists — carry on
                 // with an empty log rather than blocking the widget on this.
             });
+    }
+
+    // ── Human agent handoff ──────────────────────────────────────────────────
+    var handoffPollTimer = null;
+
+    function handoffActive() {
+        try {
+            return window.localStorage.getItem(STORAGE_KEY_HANDOFF) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function setHandoffActive() {
+        try {
+            window.localStorage.setItem(STORAGE_KEY_HANDOFF, '1');
+        } catch (e) { /* storage unavailable; polling just won't resume on reload */ }
+    }
+
+    /**
+     * Picks up an agent's reply (or anything else new in the thread) while
+     * the widget has no other way to learn about it — there is no live push
+     * from the server. Only runs while the panel is open and only after an
+     * escalation, so an ordinary visit never pays for this.
+     */
+    function pollForAgentReplies() {
+        if (!conversationId) {
+            return;
+        }
+
+        var url = settings.endpoint.replace(/\/chat$/, '/chat/history')
+            + '?conversation_id=' + encodeURIComponent(conversationId);
+        var headers = {};
+
+        if (settings.token) {
+            headers['X-Chat-Token'] = settings.token;
+        }
+
+        fetch(url, { method: 'GET', headers: headers })
+            .then(function (response) { return response.json(); })
+            .then(function (body) {
+                if (!body || !body.ok || !Array.isArray(body.messages)) {
+                    return;
+                }
+
+                // Anything beyond what this tab already has recorded is new —
+                // most often an agent's reply, since this tab's own sends are
+                // already recorded the moment they complete.
+                body.messages.slice(messageLog.length).forEach(function (message) {
+                    var role = bubbleRole(message.role);
+                    var content = String(message.content || '');
+                    addMessage(role, content);
+                    recordMessage(role, content);
+                });
+            })
+            .catch(function () {
+                // Transient failure; the next tick tries again.
+            });
+    }
+
+    function startHandoffPolling() {
+        if (handoffPollTimer || !config.humanHandoff || !handoffActive() || !conversationId) {
+            return;
+        }
+        handoffPollTimer = window.setInterval(pollForAgentReplies, 5000);
+    }
+
+    function stopHandoffPolling() {
+        if (handoffPollTimer) {
+            window.clearInterval(handoffPollTimer);
+            handoffPollTimer = null;
+        }
+    }
+
+    function requestHuman(button) {
+        if (!conversationId) {
+            // No thread to flag yet — send a first message before asking for
+            // a human, same as a real support chat would require.
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = 'Connecting you to our team…';
+
+        var headers = { 'Content-Type': 'application/json' };
+
+        if (settings.token) {
+            headers['X-Chat-Token'] = settings.token;
+        }
+
+        fetch(settings.endpoint.replace(/\/chat$/, '/chat/escalate'), {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify({ conversation_id: conversationId })
+        }).then(function (response) {
+            return response.json().catch(function () { return null; });
+        }).then(function (body) {
+            if (body && body.ok) {
+                setHandoffActive();
+                startHandoffPolling();
+                addMessage('bot', 'Thanks — I\'ve let our team know. Someone will reply here shortly.');
+                recordMessage('bot', 'Thanks — I\'ve let our team know. Someone will reply here shortly.');
+                if (button.parentNode) {
+                    button.parentNode.remove();
+                } else {
+                    button.remove();
+                }
+                return;
+            }
+
+            button.disabled = false;
+            button.textContent = 'Talk to a human';
+        }).catch(function () {
+            button.disabled = false;
+            button.textContent = 'Talk to a human';
+        });
     }
 
     // ── Boot ─────────────────────────────────────────────────────────────────
